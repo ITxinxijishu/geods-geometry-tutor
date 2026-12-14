@@ -1,0 +1,175 @@
+{% load static %}<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+  <meta name="description" content="基于 GeoDSL 的中小学几何题 AI 出题、图形渲染与分步讲解工具">
+  <title>几何 AI 助教 · GeoDSL</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%235b8bd4'/%3E%3Cpath d='M20 74 L44 30 L58 58 L68 44 L80 74 Z' fill='none' stroke='white' stroke-width='7' stroke-linejoin='round'/%3E%3Ccircle cx='20' cy='74' r='7' fill='white'/%3E%3Ccircle cx='44' cy='30' r='7' fill='white'/%3E%3Ccircle cx='58' cy='58' r='7' fill='white'/%3E%3Ccircle cx='68' cy='44' r='7' fill='white'/%3E%3Ccircle cx='80' cy='74' r='7' fill='white'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="{% static 'geo_app/css/main.css' %}?v=8">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">📐</span>
+      <span>几何 AI 助教 <span class="sub">GeoDSL · 智能出题 · 分步讲解</span></span>
+    </div>
+    <div class="top-actions">
+      <button id="btnExamples" class="btn ghost" title="内置示例题">示例题</button>
+      <button id="btnHistory" class="btn ghost" title="出题历史">历史记录</button>
+      <button id="btnTheme" class="btn icon" title="切换浅色/深色主题">🌙</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- 筛选与出题 -->
+    <section class="controls card">
+      <div class="controls-row">
+        <div class="field">
+          <label>学段</label>
+          <select id="stageSel"></select>
+        </div>
+        <div class="field">
+          <label>年级</label>
+          <select id="gradeSel"></select>
+        </div>
+        <div class="field" style="flex: 1.4;">
+          <label>知识点</label>
+          <select id="topicSel"></select>
+        </div>
+        <div class="field">
+          <label>难度</label>
+          <div class="seg" id="diffSeg">
+            <button data-diff="easy">简单</button>
+            <button data-diff="medium" class="active">中等</button>
+            <button data-diff="hard">困难</button>
+          </div>
+        </div>
+        <div class="field">
+          <label>题型</label>
+          <div class="seg" id="qtypeSeg">
+            <button data-qtype="calc" class="active">计算</button>
+            <button data-qtype="proof">证明</button>
+            <button data-qtype="fill">填空</button>
+          </div>
+        </div>
+        <div class="field">
+          <label>&nbsp;</label>
+          <button id="btnGenerate" class="btn primary">✨ AI 出题</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 图形 + 内容 -->
+    <div class="split">
+      <section class="figure-pane card" id="figurePane">
+        <div class="figure-toolbar">
+          <button id="btnFit" class="btn mini" title="适应窗口">⤢ 适应</button>
+          <button id="btnReset" class="btn mini" title="重置视图与拖动">↺ 重置</button>
+          <button id="btnZoomIn" class="btn mini" title="放大">＋</button>
+          <button id="btnZoomOut" class="btn mini" title="缩小">－</button>
+          <button id="btnAux" class="btn mini" title="显示/隐藏辅助线">⚪ 显示辅助线</button>
+          <button id="btnMeasure" class="btn mini" title="测量两点距离或三点三角形面积">📏 测量</button>
+          <button id="btnAnswer" class="btn mini" title="显示/隐藏最终结论">👁 显示答案</button>
+          <span class="spacer"></span>
+        </div>
+        <div id="sliderHost"></div>
+        <div class="svg-wrap" id="svgWrap">
+          <svg viewBox="-12 -12 24 24" preserveAspectRatio="xMidYMid meet" width="100%" height="100%">
+            <text x="0" y="4" text-anchor="middle" font-size="6" fill="var(--svg-label)" font-family="var(--font)">加载中…</text>
+          </svg>
+        </div>
+        <div class="figure-hint" id="figureHint"></div>
+        <div class="figure-tip" style="font-size:12px;color:var(--text-2);padding:0 4px;">
+          提示：滚轮缩放 · 拖动平移 · 双指捏合 · 可拖动图形上的可拖点
+        </div>
+      </section>
+
+      <section class="content-pane card">
+        <nav class="tabs">
+          <button class="tab-btn active" data-tab="question">📄 题目</button>
+          <button class="tab-btn" data-tab="editor">✏️ 编辑 GeoDSL</button>
+          <button class="tab-btn" data-tab="explain">🧑‍🏫 AI 讲解</button>
+        </nav>
+
+        <div class="panel active" id="tab-question">
+          <div class="q-head">
+            <div class="q-title" id="qTitle">—</div>
+            <div class="q-meta" id="qMeta"></div>
+          </div>
+          <ul class="q-list" id="qList"></ul>
+          <div class="q-actions">
+            <button id="btnExplain" class="btn primary">🧑‍🏫 AI 讲解</button>
+            <button id="btnFav" class="btn">☆ 收藏</button>
+            <button id="btnCopy" class="btn">📋 复制题目</button>
+            <button id="btnEdit" class="btn">✏️ 编辑代码</button>
+          </div>
+          <div class="q-code-wrap">
+            <span class="q-code-toggle" id="qCodeToggle">⌄ 查看 GeoDSL 代码</span>
+            <pre class="q-code" id="qCode"></pre>
+          </div>
+        </div>
+
+        <div class="panel" id="tab-editor">
+          <div class="editor-toolbar">
+            <button id="btnEditorExplain" class="btn primary">🧑‍🏫 用此代码讲解</button>
+            <button id="btnSaveManual" class="btn">💾 保存到历史</button>
+            <span style="font-size:12.5px;color:var(--text-2);align-self:center;">
+              语法实时校验，图形自动预览（Ctrl+Enter 快速讲解）
+            </span>
+          </div>
+          <div id="editorHost"></div>
+          <div class="err-box" id="errList"></div>
+        </div>
+
+        <div class="panel" id="tab-explain">
+          <div class="explain-empty" id="explainEmpty">
+            <div class="big">🧑‍🏫</div>
+            <p>AI 将按「思路分析 → 分步解答 → 最终结论」为你讲解当前题目，<br>关键步骤会自动高亮图形中的对应元素。</p>
+            <button class="btn primary">开始讲解</button>
+          </div>
+          <div class="explain-out" id="explainOut" style="display:none;"></div>
+          <div class="followup-wrap">
+            <textarea id="followupInput" rows="1" placeholder="对讲解还有疑问？在这里追问，例如：为什么这一步要用三线合一？"></textarea>
+            <button id="btnFollowup" class="btn primary">追问</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- 历史记录抽屉 -->
+  <div id="historyDrawer">
+    <div class="drawer-mask" id="historyMask"></div>
+    <aside class="drawer">
+      <div class="drawer-head">
+        🕘 出题历史
+        <button id="historyFavFilter" class="btn mini" title="只看收藏">⭐ 只看收藏</button>
+        <span class="spacer"></span>
+        <button id="historyClose" class="btn icon">✕</button>
+      </div>
+      <div class="drawer-list" id="historyList"></div>
+    </aside>
+  </div>
+
+  <!-- 示例题弹窗 -->
+  <dialog id="examplesDialog">
+    <div class="dialog-head">
+      📚 内置示例题 <span style="font-size:12.5px;color:var(--text-2);font-weight:400;">（三道不同难度，点击即加载，无需 API）</span>
+      <span class="spacer"></span>
+      <button id="examplesClose" class="btn icon">✕</button>
+    </div>
+    <div class="dialog-body" id="examplesList"></div>
+  </dialog>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="{% static 'geo_app/js/geods/parser.js' %}?v=8"></script>
+  <script src="{% static 'geo_app/js/geods/solver.js' %}?v=8"></script>
+  <script src="{% static 'geo_app/js/geods/renderer.js' %}?v=8"></script>
+  <script src="{% static 'geo_app/js/geods/geods.js' %}?v=8"></script>
+  <script src="{% static 'geo_app/js/geods/examples.js' %}?v=8"></script>
+  <script src="{% static 'geo_app/js/geods/editor.js' %}?v=8"></script>
+  <script src="{% static 'geo_app/js/app.js' %}?v=8"></script>
+</body>
+</html>

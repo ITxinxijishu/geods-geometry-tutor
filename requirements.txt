@@ -1,0 +1,2 @@
+# 项目仅依赖 Django；HTTP 请求全部使用 Python 标准库 urllib.request，不引入任何第三方 HTTP 库
+Django==4.2.16
